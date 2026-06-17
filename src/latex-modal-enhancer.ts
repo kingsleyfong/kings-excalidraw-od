@@ -18,7 +18,7 @@ const COMMON_COLORS = [
 export class LaTexModalEnhancer {
 	private observer: MutationObserver | null = null;
 
-	constructor(private settings: CompanionSettings) {}
+	constructor(private plugin: any, private settings: CompanionSettings) {}
 
 	/** Start observing document.body for the LaTeX modal */
 	start(): void {
@@ -73,6 +73,28 @@ export class LaTexModalEnhancer {
 
 			// 2. Setup the click outside and Escape key auto-save listeners
 			this.setupAutoSave(modalEl, initialText);
+
+			// 3. Intercept and move tooltip inside the modal so it inherits relative positioning
+			const tooltipObserver = new MutationObserver(() => {
+				const tooltips = document.querySelectorAll(".cm-tooltip");
+				tooltips.forEach((t) => {
+					if (t instanceof HTMLElement && !modalEl.contains(t)) {
+						modalEl.appendChild(t);
+						this.plugin.logDebug("[EMC] Appended preview tooltip to modalEl");
+					}
+				});
+			});
+			tooltipObserver.observe(document.body, { childList: true, subtree: true });
+
+			// Clean up debug observer when modal is removed
+			const removalObserver = new MutationObserver(() => {
+				if (!document.contains(modalEl)) {
+					tooltipObserver.disconnect();
+					removalObserver.disconnect();
+				}
+			});
+			removalObserver.observe(document.body, { childList: true, subtree: true });
+
 		}, 60);
 	}
 

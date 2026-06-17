@@ -33,11 +33,22 @@
 /* --- LaTeX Native Modal Customizations --- */
 
 /* Force LaTeX Suite preview tooltip to render ABOVE the CodeMirror editor in the modal */
-.excalidraw-LatexPrompt .cm-tooltip-cursor {
+.excalidraw-LatexPrompt .cm-tooltip {
+	position: absolute !important;
 	top: auto !important;
 	bottom: 100% !important;
-	margin-bottom: 8px !important;
+	left: 50% !important;
+	transform: translateX(-50%) !important;
+	margin-bottom: 14px !important;
 	z-index: 10001 !important;
+}
+
+/* Ensure modal containers do not clip the tooltip */
+.modal-container:has(.excalidraw-LatexPrompt) .modal,
+.modal-container:has(.excalidraw-LatexPrompt) .modal-content,
+.excalidraw-LatexPrompt {
+	overflow: visible !important;
+	position: relative !important;
 }
 
 /* Premium Color Dots Selector Bar */

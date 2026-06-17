@@ -41,7 +41,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		this.previewTooltip.create();
 
 		// Set up LaTeX modal enhancer
-		this.modalEnhancer = new LaTexModalEnhancer(this.settings);
+		this.modalEnhancer = new LaTexModalEnhancer(this, this.settings);
 		this.modalEnhancer.start();
 
 		// Load LaTeX Suite snippets

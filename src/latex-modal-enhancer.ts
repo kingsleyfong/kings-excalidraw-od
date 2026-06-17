@@ -17,14 +17,64 @@ const COMMON_COLORS = [
  */
 export class LaTexModalEnhancer {
 	private observer: MutationObserver | null = null;
+	private modalObserver: MutationObserver | null = null;
 
 	constructor(private plugin: any, private settings: CompanionSettings) {}
 
-	/** Start observing document.body for the LaTeX modal */
+	/** Start observing document.body for the LaTeX modal container */
 	start(): void {
 		if (this.observer) return;
 
 		this.observer = new MutationObserver((mutations) => {
+			for (const m of mutations) {
+				for (let i = 0; i < m.addedNodes.length; i++) {
+					const node = m.addedNodes[i];
+					if (node instanceof HTMLElement) {
+						if (node.classList.contains("modal-container")) {
+							this.watchModalContainer(node);
+						} else {
+							// Just in case the modal itself was added directly to body
+							this.checkForModal(node);
+						}
+					}
+				}
+				for (let i = 0; i < m.removedNodes.length; i++) {
+					const node = m.removedNodes[i];
+					if (node instanceof HTMLElement && node.classList.contains("modal-container")) {
+						this.unwatchModalContainer();
+					}
+				}
+			}
+		});
+
+		this.observer.observe(document.body, { childList: true, subtree: false });
+
+		// Check if a modal container already exists upon startup
+		const existingContainer = document.querySelector(".modal-container") as HTMLElement;
+		if (existingContainer) {
+			this.watchModalContainer(existingContainer);
+		}
+	}
+
+	/** Stop observing */
+	destroy(): void {
+		if (this.observer) {
+			this.observer.disconnect();
+			this.observer = null;
+		}
+		this.unwatchModalContainer();
+	}
+
+	// ─── Private Helpers ───
+
+	private watchModalContainer(container: HTMLElement): void {
+		this.unwatchModalContainer();
+
+		// Check immediately
+		this.checkForModal(container);
+
+		// Observe container children
+		this.modalObserver = new MutationObserver((mutations) => {
 			for (const m of mutations) {
 				for (let i = 0; i < m.addedNodes.length; i++) {
 					const node = m.addedNodes[i];
@@ -34,22 +84,17 @@ export class LaTexModalEnhancer {
 				}
 			}
 		});
-
-		this.observer.observe(document.body, { childList: true, subtree: true });
+		this.modalObserver.observe(container, { childList: true, subtree: true });
 	}
 
-	/** Stop observing */
-	destroy(): void {
-		if (this.observer) {
-			this.observer.disconnect();
-			this.observer = null;
+	private unwatchModalContainer(): void {
+		if (this.modalObserver) {
+			this.modalObserver.disconnect();
+			this.modalObserver = null;
 		}
 	}
 
-	// ─── Private Helpers ───
-
 	private checkForModal(node: HTMLElement): void {
-		// The Excalidraw modal has the class excalidraw-LatexPrompt on contentEl
 		const modalEl = node.classList.contains("excalidraw-LatexPrompt")
 			? node
 			: node.querySelector(".excalidraw-LatexPrompt") as HTMLElement;
@@ -144,11 +189,19 @@ export class LaTexModalEnhancer {
 
 			dot.onclick = () => {
 				const currentText = editorView.state.doc.toString();
+				const currentCursor = editorView.state.selection.main.head;
 				const newText = this.applyColor(currentText, color.latex);
 				
-				// Dispatch transaction to CodeMirror
+				const oldMatch = currentText.match(/^\\color\{([^}]+)\}\s*/);
+				const oldLen = oldMatch ? oldMatch[0].length : 0;
+				const newLen = `\\color{${color.latex}} `.length;
+				const offset = newLen - oldLen;
+				const newCursor = Math.max(0, currentCursor + offset);
+
+				// Dispatch transaction to CodeMirror preserving cursor position
 				editorView.dispatch({
-					changes: { from: 0, to: editorView.state.doc.length, insert: newText }
+					changes: { from: 0, to: editorView.state.doc.length, insert: newText },
+					selection: { anchor: newCursor, head: newCursor }
 				});
 
 				refreshActiveState();
@@ -165,10 +218,17 @@ export class LaTexModalEnhancer {
 		clearDot.title = "Clear Color";
 		clearDot.onclick = () => {
 			const currentText = editorView.state.doc.toString();
+			const currentCursor = editorView.state.selection.main.head;
 			const newText = this.applyColor(currentText, null);
 
+			const oldMatch = currentText.match(/^\\color\{([^}]+)\}\s*/);
+			const oldLen = oldMatch ? oldMatch[0].length : 0;
+			const offset = -oldLen;
+			const newCursor = Math.max(0, currentCursor + offset);
+
 			editorView.dispatch({
-				changes: { from: 0, to: editorView.state.doc.length, insert: newText }
+				changes: { from: 0, to: editorView.state.doc.length, insert: newText },
+				selection: { anchor: newCursor, head: newCursor }
 			});
 
 			refreshActiveState();
@@ -245,19 +305,23 @@ export class LaTexModalEnhancer {
 			}
 		};
 
+		let removalObserver: MutationObserver;
+
 		const cleanup = () => {
 			window.removeEventListener("mousedown", handleMouseDown, { capture: true });
 			window.removeEventListener("keydown", handleKeyDown, { capture: true });
+			if (removalObserver) {
+				removalObserver.disconnect();
+			}
 		};
 
 		window.addEventListener("mousedown", handleMouseDown, { capture: true });
 		window.addEventListener("keydown", handleKeyDown, { capture: true });
 
 		// Ensure we clean up listeners if the modal is removed by standard buttons
-		const removalObserver = new MutationObserver(() => {
+		removalObserver = new MutationObserver(() => {
 			if (!document.contains(modalEl)) {
 				cleanup();
-				removalObserver.disconnect();
 			}
 		});
 		removalObserver.observe(document.body, { childList: true, subtree: true });

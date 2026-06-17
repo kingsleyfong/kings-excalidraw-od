@@ -8,8 +8,20 @@ export class PreviewTooltip {
 	private tooltip: HTMLDivElement | null = null;
 	private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 	private currentLatex = "";
+	private renderCache = new Map<string, any>();
+	private cacheMaxSize = 150;
 
 	constructor(private settings: CompanionSettings) {}
+
+	private setCache(latex: string, element: any): void {
+		if (this.renderCache.size >= this.cacheMaxSize) {
+			const oldestKey = this.renderCache.keys().next().value;
+			if (oldestKey !== undefined) {
+				this.renderCache.delete(oldestKey);
+			}
+		}
+		this.renderCache.set(latex, element);
+	}
 
 	/** Create and attach the tooltip to the document */
 	create(): void {
@@ -123,6 +135,14 @@ export class PreviewTooltip {
 		latex: string,
 		excalidrawView: any
 	): Promise<SVGElement | null> {
+		// Check cache first
+		if (this.renderCache.has(latex)) {
+			const cached = this.renderCache.get(latex);
+			if (cached) {
+				return cached.cloneNode(true) as any;
+			}
+		}
+
 		try {
 			// Try Excalidraw's tex2dataURL via EA
 			const plugin = excalidrawView?.plugin;
@@ -135,7 +155,8 @@ export class PreviewTooltip {
 					img.src = res.dataURL;
 					img.style.maxWidth = "400px";
 					img.style.maxHeight = "200px";
-					return img as any;
+					this.setCache(latex, img);
+					return img.cloneNode(true) as any;
 				}
 			}
 
@@ -143,7 +164,10 @@ export class PreviewTooltip {
 			if ((window as any).MathJax?.tex2svg) {
 				const node = (window as any).MathJax.tex2svg(latex);
 				const svg = node.querySelector("svg");
-				if (svg) return svg;
+				if (svg) {
+					this.setCache(latex, svg);
+					return svg.cloneNode(true) as any;
+				}
 			}
 
 			return null;

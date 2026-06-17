@@ -23,18 +23,33 @@ export class TextareaInterceptor {
 		if (!container) return;
 
 		const observer = new MutationObserver((mutations) => {
+			let checkAdded = false;
+			let checkRemoved = false;
+
 			for (const m of mutations) {
-				// Check added nodes for textarea
-				for (let i = 0; i < m.addedNodes.length; i++) {
-					const node = m.addedNodes[i];
-					this.checkForTextarea(node, view);
+				if (m.addedNodes.length > 0) {
+					checkAdded = true;
 				}
-				// Check removed nodes for our tracked textarea
-				for (let i = 0; i < m.removedNodes.length; i++) {
-					const node = m.removedNodes[i];
-					if (this.activeTextarea && this.nodeContains(node, this.activeTextarea)) {
-						this.handleDetach();
+				if (m.removedNodes.length > 0 && this.activeTextarea) {
+					for (let i = 0; i < m.removedNodes.length; i++) {
+						if (this.nodeContains(m.removedNodes[i], this.activeTextarea)) {
+							checkRemoved = true;
+							break;
+						}
 					}
+				}
+			}
+
+			if (checkAdded && !this.activeTextarea) {
+				const textarea = container.querySelector("textarea");
+				if (textarea && !textarea.closest(".modal-container") && !textarea.closest(".excalidraw-prompt") && !textarea.closest(".excalidraw-dialog")) {
+					this.handleAttach(textarea as HTMLTextAreaElement, view);
+				}
+			}
+
+			if (checkRemoved && this.activeTextarea) {
+				if (!container.contains(this.activeTextarea)) {
+					this.handleDetach();
 				}
 			}
 		});

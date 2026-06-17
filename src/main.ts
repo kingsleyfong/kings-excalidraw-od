@@ -25,6 +25,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 	private activeView: any = null;
 	private activeTextarea: HTMLTextAreaElement | HTMLInputElement | null = null;
 	private inputListenerForPreview: ((e: Event) => void) | null = null;
+	private activeBlurHandler: (() => void) | null = null;
 	private leafWatchInterval: ReturnType<typeof setInterval> | null = null;
 	private modalEnhancer!: LaTexModalEnhancer;
 
@@ -199,13 +200,17 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		this.stripPreviousResult(textarea, view);
 
 		// Listen for when editing ends (textarea blur) to process CalcLatex triggers
-		const blurHandler = async () => {
-			textarea.removeEventListener("blur", blurHandler);
+		// Listen for when editing ends (textarea blur) to process CalcLatex triggers
+		this.activeBlurHandler = async () => {
+			if (this.activeTextarea && this.activeBlurHandler) {
+				this.activeTextarea.removeEventListener("blur", this.activeBlurHandler);
+			}
+			this.activeBlurHandler = null;
 			const textVal = textarea.value;
 			await this.processOnSubmit(textVal, view);
 			await this.convertTextToLaTexElement(view, textVal);
 		};
-		textarea.addEventListener("blur", blurHandler);
+		textarea.addEventListener("blur", this.activeBlurHandler);
 	}
 
 	private onTextareaDetach(): void {
@@ -216,6 +221,12 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		if (this.activeTextarea && this.inputListenerForPreview) {
 			this.activeTextarea.removeEventListener("input", this.inputListenerForPreview);
 			this.inputListenerForPreview = null;
+		}
+
+		// Remove blur listener
+		if (this.activeTextarea && this.activeBlurHandler) {
+			this.activeTextarea.removeEventListener("blur", this.activeBlurHandler);
+			this.activeBlurHandler = null;
 		}
 
 		// Hide preview tooltip

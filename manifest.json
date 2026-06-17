@@ -1,0 +1,9 @@
+{
+  "id": "kings-excalidraw-od",
+  "name": "King's Excalidraw OD",
+  "version": "0.2.0",
+  "minAppVersion": "1.5.7",
+  "description": "Provides LaTeX Suite expansions, custom color selectors, and CalcLatex evaluation overdrive for Excalidraw canvases.",
+  "author": "Kingsley",
+  "isDesktopOnly": true
+}

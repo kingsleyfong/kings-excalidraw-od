@@ -1,0 +1,5 @@
+node_modules/
+dist/
+emc_debug.log
+*.local
+build/

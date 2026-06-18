@@ -119,22 +119,57 @@ export class LaTexModalEnhancer {
 			// 2. Setup the click outside and Escape key auto-save listeners
 			this.setupAutoSave(modalEl, initialText);
 
-			// 3. Intercept and move tooltip inside the modal so it inherits relative positioning
+			// 3. Intercept and position tooltip dynamically above the input box
+			const activeTooltips = new Set<HTMLElement>();
+			const attrObservers: MutationObserver[] = [];
+			
+			const positionTooltip = (t: HTMLElement) => {
+				const cmEditor = modalEl.querySelector(".cm-editor");
+				if (!cmEditor) return;
+				const editorRect = cmEditor.getBoundingClientRect();
+				const tooltipRect = t.getBoundingClientRect();
+				
+				const left = editorRect.left + (editorRect.width - tooltipRect.width) / 2;
+				const top = editorRect.top - tooltipRect.height - 12;
+
+				t.style.setProperty("position", "fixed", "important");
+				t.style.setProperty("left", `${left}px`, "important");
+				t.style.setProperty("top", `${top}px`, "important");
+				t.style.setProperty("transform", "none", "important");
+			};
+
 			const tooltipObserver = new MutationObserver(() => {
 				const tooltips = document.querySelectorAll(".cm-tooltip");
 				tooltips.forEach((t) => {
-					if (t instanceof HTMLElement && !modalEl.contains(t)) {
-						modalEl.appendChild(t);
-						this.plugin.logDebug("[EMC] Appended preview tooltip to modalEl");
+					if (t instanceof HTMLElement) {
+						positionTooltip(t);
+						
+						if (!activeTooltips.has(t)) {
+							activeTooltips.add(t);
+							
+							const attrObserver = new MutationObserver(() => {
+								if (document.contains(t)) {
+									positionTooltip(t);
+								} else {
+									attrObserver.disconnect();
+									activeTooltips.delete(t);
+									const index = attrObservers.indexOf(attrObserver);
+									if (index > -1) attrObservers.splice(index, 1);
+								}
+							});
+							attrObserver.observe(t, { attributes: true, attributeFilter: ["style", "class"] });
+							attrObservers.push(attrObserver);
+						}
 					}
 				});
 			});
 			tooltipObserver.observe(document.body, { childList: true, subtree: true });
 
-			// Clean up debug observer when modal is removed
+			// Clean up observers when modal is removed
 			const removalObserver = new MutationObserver(() => {
 				if (!document.contains(modalEl)) {
 					tooltipObserver.disconnect();
+					attrObservers.forEach((obs) => obs.disconnect());
 					removalObserver.disconnect();
 				}
 			});

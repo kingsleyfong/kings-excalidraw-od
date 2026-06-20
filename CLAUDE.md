@@ -1,10 +1,10 @@
 # Excalidraw Math Companion - Developer Guide (CLAUDE.md)
 
-This guide documents the development commands, architecture, and coding guidelines for the `excalidraw-math-companion` plugin. For a comprehensive AI agent playbook, architectural deep dives, lessons learned, and detailed SOPs, refer to [AGENT_PLAYBOOK.md](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/AGENT_PLAYBOOK.md).
+This guide documents the development commands, architecture, and coding guidelines for the `excalidraw-math-companion` plugin. For a comprehensive AI agent playbook, architectural deep dives, lessons learned, and detailed SOPs, refer to [AGENT_PLAYBOOK.md](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/AGENT_PLAYBOOK.md).
 
 ## Development Commands
 
-All commands should be run from the root of the repository (`C:\Users\Kingsley\Documents\excalidraw-math-companion`).
+All commands should be run from the root of the repository (`C:\Users\Kingsley\Documents\Obsidian Vault\.obsidian\plugins\kings-excalidraw-math-companion`).
 
 *   **Install dependencies**:
     ```bash
@@ -14,7 +14,7 @@ All commands should be run from the root of the repository (`C:\Users\Kingsley\D
     ```bash
     npm run dev
     ```
-    This watches the source files and compiles `main.js` and copies `manifest.json` + `styles.css` directly to the Obsidian vault's plugin directory: `C:\Users\Kingsley\Documents\Obsidian Vault\.obsidian\plugins\excalidraw-math-companion/`.
+    This compiles `main.js` in place inside the Obsidian vault's plugin directory: `C:\Users\Kingsley\Documents\Obsidian Vault\.obsidian\plugins\kings-excalidraw-math-companion/`.
 *   **Production build**:
     ```bash
     npm run build

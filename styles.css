@@ -100,3 +100,245 @@
 	background: var(--background-modifier-error);
 	color: white;
 }
+
+/* Custom Text Styles Row */
+.emc-text-styles-container {
+	margin-top: 8px;
+	margin-bottom: 8px;
+}
+
+.emc-text-styles-container h3 {
+	margin: 0 0 8px 0 !important;
+}
+
+.emc-underline-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	background: var(--button-bg-color, var(--background-primary));
+	border: 1px solid var(--button-border-color, var(--background-modifier-border));
+	border-radius: 6px;
+	color: var(--icon-fill-color, var(--text-normal));
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.emc-underline-btn:hover {
+	background: var(--button-hover-bg-color, var(--background-secondary));
+	color: var(--text-accent);
+}
+
+.emc-underline-btn.is-active {
+	background: var(--button-active-bg-color, var(--background-modifier-border-hover));
+	border-color: var(--interactive-accent, var(--text-accent));
+	color: var(--interactive-accent, var(--text-accent));
+	box-shadow: 0 0 4px rgba(var(--interactive-accent-rgb), 0.2);
+}
+
+/* --- LaTeX Equation Boxing Panel --- */
+
+.emc-latex-box-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 6px 0 14px 0;
+	padding: 12px;
+	background: var(--background-secondary-alt);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	box-sizing: border-box;
+}
+
+.emc-latex-box-toggle-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.emc-latex-box-toggle-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-muted);
+	user-select: none;
+}
+
+.emc-latex-box-toggle-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.emc-latex-box-toggle-btn:hover {
+	background: var(--background-secondary);
+	color: var(--text-normal);
+}
+
+.emc-latex-box-toggle-btn.is-active {
+	background: var(--text-accent-hover, var(--background-modifier-border-hover));
+	border-color: var(--interactive-accent, var(--text-accent));
+	color: var(--interactive-accent, var(--text-accent));
+	box-shadow: 0 0 4px rgba(var(--interactive-accent-rgb), 0.2);
+}
+
+/* Collapsible Settings Grid */
+.emc-latex-box-settings-grid {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px dashed var(--background-modifier-border);
+}
+
+.emc-latex-box-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.emc-latex-box-row-label {
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--text-muted);
+	width: 80px;
+	flex-shrink: 0;
+	user-select: none;
+}
+
+/* Color palettes inside box */
+.emc-border-colors-container,
+.emc-bg-colors-container {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.emc-latex-border-color-dot {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	border: 1.5px solid transparent;
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: transform 0.1s ease, border-color 0.1s ease;
+}
+
+.emc-latex-border-color-dot:hover {
+	transform: scale(1.2);
+}
+
+.emc-latex-border-color-dot.is-active {
+	border-color: var(--text-accent);
+	transform: scale(1.1);
+}
+
+.emc-latex-border-color-dot.is-sync {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+}
+
+.emc-latex-border-color-dot.is-sync:hover {
+	color: var(--text-normal);
+}
+
+.emc-latex-border-color-dot.is-sync.is-active {
+	border-color: var(--text-accent);
+	color: var(--text-accent);
+}
+
+/* Background dots (fill options) */
+.emc-latex-bg-dot {
+	width: 16px;
+	height: 16px;
+	border-radius: 4px;
+	border: 1.5px solid transparent;
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: transform 0.1s ease, border-color 0.1s ease;
+}
+
+.emc-latex-bg-dot:hover {
+	transform: scale(1.2);
+}
+
+.emc-latex-bg-dot.is-active {
+	border-color: var(--text-accent);
+	transform: scale(1.1);
+}
+
+/* Transparent / Clear Background Dot Styling */
+.emc-latex-bg-dot.is-clear {
+	position: relative;
+	background: var(--background-primary);
+	border: 1.5px solid var(--background-modifier-border);
+}
+
+.emc-latex-bg-dot.is-clear::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 100%;
+	height: 1px;
+	background: var(--background-modifier-error);
+	transform: translateY(-50%) rotate(-45deg);
+}
+
+.emc-latex-bg-dot.is-clear.is-active {
+	border-color: var(--text-accent);
+}
+
+/* Button groups for thickness, style, padding */
+.emc-button-group {
+	display: flex;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+	background: var(--background-primary);
+}
+
+.emc-button-group .emc-btn {
+	background: transparent;
+	border: none;
+	border-right: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	padding: 4px 8px;
+	font-size: 11px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease;
+	border-radius: 0;
+	margin: 0;
+	height: auto;
+	box-shadow: none;
+}
+
+.emc-button-group .emc-btn:last-child {
+	border-right: none;
+}
+
+.emc-button-group .emc-btn:hover {
+	background: var(--background-secondary-alt);
+	color: var(--text-normal);
+}
+
+.emc-button-group .emc-btn.is-active {
+	background: var(--background-modifier-border-hover);
+	color: var(--text-accent);
+}
+

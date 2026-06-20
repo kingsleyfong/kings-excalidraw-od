@@ -7,7 +7,7 @@ To enable high-quality, auto-expanding LaTeX snippets and CAS evaluation/graphin
 
 ## Current Status
 *   **Disabled**: The plugin is registered in the Obsidian vault but currently disabled in `community-plugins.json`.
-*   **Built**: The project compiles successfully to `C:\Users\Kingsley\Documents\Obsidian Vault\.obsidian\plugins\excalidraw-math-companion/`.
+*   **Built**: The project compiles in-place to `main.js` inside `C:\Users\Kingsley\Documents\Obsidian Vault\.obsidian\plugins\kings-excalidraw-math-companion\`.
 *   **External Dependencies**:
     *   `obsidian-latex-suite`: Enabled. Used to extract custom user snippet definitions.
     *   `kings-calclatex`: Enabled. Used for client-side mathematical evaluation.
@@ -15,11 +15,11 @@ To enable high-quality, auto-expanding LaTeX snippets and CAS evaluation/graphin
     *   `kings-calctex` (Python-backend based): Disabled. (Note: `kings-calctex` relies on a Python server running on port 12345).
 
 ## Component Map & Files
-*   [main.ts](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/src/main.ts): Core lifecycle, registers event hooks on Obsidian workspace, controls load/unload of subsystems.
-*   [textarea-interceptor.ts](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/src/textarea-interceptor.ts): Attaches to the active editing textarea. Implements React state bypass for programmatic updates.
-*   [snippet-engine.ts](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/src/snippet-engine.ts): Simulates snippet completion engine inside plain HTML textareas.
-*   [calclatex-bridge.ts](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/src/calclatex-bridge.ts): Integrates with `kings-calclatex` API for expression parsing and evaluation.
-*   [graph-renderer.ts](file:///C:/Users/Kingsley/Documents/excalidraw-math-companion/src/graph-renderer.ts): Inserts 2D canvas plots directly into the Excalidraw element scene.
+*   [main.ts](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/src/main.ts): Core lifecycle, registers event hooks on Obsidian workspace, controls load/unload of subsystems.
+*   [textarea-interceptor.ts](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/src/textarea-interceptor.ts): Attaches to the active editing textarea. Implements React state bypass for programmatic updates.
+*   [snippet-engine.ts](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/src/snippet-engine.ts): Simulates snippet completion engine inside plain HTML textareas.
+*   [calclatex-bridge.ts](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/src/calclatex-bridge.ts): Integrates with `kings-calclatex` API for expression parsing and evaluation.
+*   [graph-renderer.ts](file:///C:/Users/Kingsley/Documents/Obsidian%20Vault/.obsidian/plugins/kings-excalidraw-math-companion/src/graph-renderer.ts): Inserts 2D canvas plots directly into the Excalidraw element scene.
 
 ## Known Challenges & Constraints
 1.  **Bare Textarea vs. CodeMirror**: Because the text editor in Excalidraw is a basic `<textarea>` element overlay, standard CodeMirror 6 context queries (e.g. tracking document ranges, active decorations, CM6 libraries) do not exist. Math mode detection must be simulated manually.

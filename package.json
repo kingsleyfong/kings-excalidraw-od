@@ -1,6 +1,6 @@
 {
   "name": "kings-excalidraw-od",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "LaTeX Suite expansions + CalcLatex in Excalidraw (Overdrive Edition)",
   "main": "main.js",
   "scripts": {

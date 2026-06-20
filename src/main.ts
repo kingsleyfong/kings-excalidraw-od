@@ -9,6 +9,7 @@ import { PreviewTooltip } from "./preview-tooltip";
 import { setTextareaValue, updateTextarea } from "./textarea-interceptor";
 import { CompanionSettings, DEFAULT_SETTINGS } from "./types";
 import { LaTexModalEnhancer } from "./latex-modal-enhancer";
+import { SidebarStyleEnhancer } from "./sidebar-style-enhancer";
 
 const EXCALIDRAW_VIEW_TYPE = "excalidraw";
 
@@ -28,6 +29,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 	private activeBlurHandler: (() => void) | null = null;
 	private leafWatchInterval: ReturnType<typeof setInterval> | null = null;
 	private modalEnhancer!: LaTexModalEnhancer;
+	private sidebarEnhancer!: SidebarStyleEnhancer;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -40,6 +42,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		this.snippetEngine = new SnippetEngine();
 		this.previewTooltip = new PreviewTooltip(this.settings);
 		this.previewTooltip.create();
+		this.sidebarEnhancer = new SidebarStyleEnhancer(this);
 
 		// Set up LaTeX modal enhancer
 		this.modalEnhancer = new LaTexModalEnhancer(this, this.settings);
@@ -149,6 +152,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		}
 
 		this.interceptor?.destroy();
+		this.sidebarEnhancer?.destroy();
 		this.previewTooltip?.destroy();
 		this.snippetEngine?.detach();
 		this.modalEnhancer?.destroy();
@@ -161,6 +165,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		const leaves = this.app.workspace.getLeavesOfType(EXCALIDRAW_VIEW_TYPE);
 		for (const leaf of leaves) {
 			this.interceptor.watchLeaf(leaf);
+			this.sidebarEnhancer.watchLeaf(leaf);
 		}
 	}
 
@@ -209,6 +214,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 			const textVal = textarea.value;
 			await this.processOnSubmit(textVal, view);
 			await this.convertTextToLaTexElement(view, textVal);
+			await this.sidebarEnhancer.updateUnderlineIfPresent(view, textVal);
 		};
 		textarea.addEventListener("blur", this.activeBlurHandler);
 	}

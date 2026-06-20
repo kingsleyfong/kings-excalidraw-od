@@ -5,8 +5,12 @@ import path from "path";
 
 const prod = process.argv[2] === "production";
 
-// Output directly to the current directory when colocated in the plugin folder
-const vaultPluginDir = ".";
+// Output directly to the Obsidian vault's plugin folder relative to Projects directory
+const vaultPluginDir = path.join(
+	path.resolve("."),
+	"..", "..", "..",
+	".obsidian", "plugins", "kings-excalidraw-math-companion"
+);
 
 // Ensure output directory exists
 fs.mkdirSync(vaultPluginDir, { recursive: true });

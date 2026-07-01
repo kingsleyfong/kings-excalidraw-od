@@ -142,10 +142,10 @@ export default class ExcalidrawMathCompanion extends Plugin {
 			}
 		});
 
-		// Register LaTeX editing shortcut
+		// Register LaTeX editing shortcut (using capture phase to intercept before Excalidraw blocks it)
 		this.registerDomEvent(window, "keydown", (e: KeyboardEvent) => {
 			this.handleLaTeXShortcut(e);
-		});
+		}, true);
 
 		console.log("[ExcalidrawMathCompanion] Loaded");
 	}
@@ -650,11 +650,11 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		// Check if modifier matches
 		const modifier = this.settings.latexEditorShortcutModifier;
 		let modifierMatches = false;
-		if (modifier === "ctrl" && e.ctrlKey && !e.altKey && !e.shiftKey) {
+		if (modifier === "ctrl" && (e.ctrlKey || e.metaKey)) {
 			modifierMatches = true;
-		} else if (modifier === "alt" && e.altKey && !e.ctrlKey && !e.shiftKey) {
+		} else if (modifier === "alt" && e.altKey) {
 			modifierMatches = true;
-		} else if (modifier === "shift" && e.shiftKey && !e.ctrlKey && !e.altKey) {
+		} else if (modifier === "shift" && e.shiftKey) {
 			modifierMatches = true;
 		}
 
@@ -703,8 +703,20 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		const cx = el.x + el.width / 2;
 		const cy = el.y + el.height / 2;
 
-		const clientX = rect.left + cx * zoom + scrollX;
-		const clientY = rect.top + cy * zoom + scrollY;
+		// Correct viewport coordinate transformation formula: (sceneCoord - scrollOffset) * zoom
+		const clientX = rect.left + (cx - scrollX) * zoom;
+		const clientY = rect.top + (cy - scrollY) * zoom;
+
+		console.log("[ExcalidrawMathCompanion] Triggering LaTeX edit dialog", {
+			elementId: el.id,
+			zoom,
+			scrollX,
+			scrollY,
+			cx,
+			cy,
+			clientX,
+			clientY
+		});
 
 		// Simulate Ctrl + Click on canvas
 		const common = {

@@ -49,9 +49,23 @@ export class PreviewTooltip {
 	update(text: string, textarea: HTMLTextAreaElement | HTMLInputElement, excalidrawView: any): void {
 		if (this.debounceTimer) clearTimeout(this.debounceTimer);
 
-		this.debounceTimer = setTimeout(() => {
+		const cursor = textarea.selectionStart ?? text.length;
+		const latex = this.extractLatexAtCursor(text, cursor);
+
+		if (!latex) {
+			this.hide();
+			return;
+		}
+
+		if (this.renderCache.has(latex)) {
+			// If cached, render immediately for instant feedback
 			this.renderPreview(text, textarea, excalidrawView);
-		}, 200);
+		} else {
+			// Otherwise debounce to prevent spamming MathJax renders
+			this.debounceTimer = setTimeout(() => {
+				this.renderPreview(text, textarea, excalidrawView);
+			}, 100); // Shorter debounce (100ms) for smoother response
+		}
 	}
 
 	/** Hide the tooltip */
@@ -71,8 +85,8 @@ export class PreviewTooltip {
 	): Promise<void> {
 		if (!this.tooltip) return;
 
-		// Extract LaTeX from $...$ blocks
-		const latex = this.extractLatex(text);
+		const cursor = textarea.selectionStart ?? text.length;
+		const latex = this.extractLatexAtCursor(text, cursor);
 		if (!latex) {
 			this.hide();
 			return;
@@ -95,7 +109,14 @@ export class PreviewTooltip {
 		this.tooltip.innerHTML = "";
 		this.tooltip.appendChild(svg);
 		this.tooltip.style.display = "block";
-		this.tooltip.style.left = `${rect.left}px`;
+		
+		// Shift tooltip left if it overflows the right edge of the screen
+		let left = rect.left;
+		const tooltipWidth = this.tooltip.offsetWidth;
+		if (left + tooltipWidth > window.innerWidth) {
+			left = Math.max(8, window.innerWidth - tooltipWidth - 8);
+		}
+		this.tooltip.style.left = `${left}px`;
 		
 		const position = this.settings?.previewPosition || "below";
 		if (position === "above") {
@@ -113,19 +134,65 @@ export class PreviewTooltip {
 		}
 	}
 
-	private extractLatex(text: string): string | null {
-		// Find the last $...$ or $$...$$ block
-		const displayMatch = text.match(/\$\$([^$]+)\$\$/);
-		if (displayMatch) return displayMatch[1].trim();
+	private extractLatexAtCursor(text: string, cursorPos: number): string | null {
+		let i = 0;
+		let inMath = false;
+		let isDisplay = false;
+		let mathStartIdx = -1;
 
-		const inlineMatch = text.match(/\$([^$]+)\$/);
-		if (inlineMatch) return inlineMatch[1].trim();
+		while (i < text.length) {
+			if (i === cursorPos) {
+				// We reached the cursor. If we are in math mode, let's find where it ends.
+				if (!inMath) return null;
+				// Find closing delimiter
+				let closeIdx = -1;
+				let searchIdx = i;
+				while (searchIdx < text.length) {
+					if (text[searchIdx] === "$" && (searchIdx === 0 || text[searchIdx - 1] !== "\\")) {
+						if (isDisplay && text[searchIdx + 1] === "$") {
+							closeIdx = searchIdx;
+							break;
+						} else if (!isDisplay && text[searchIdx] === "$") {
+							closeIdx = searchIdx;
+							break;
+						}
+					}
+					searchIdx++;
+				}
 
-		// If text starts or ends with $ but isn't closed, show preview of partial
-		if (text.includes("$")) {
-			const lastDollar = text.lastIndexOf("$");
-			const content = text.slice(lastDollar + 1).trim();
-			if (content.length > 0) return content;
+				if (closeIdx !== -1) {
+					return text.slice(mathStartIdx + (isDisplay ? 2 : 1), closeIdx).trim();
+				} else {
+					return text.slice(mathStartIdx + (isDisplay ? 2 : 1)).trim();
+				}
+			}
+
+			if (text[i] === "$" && (i === 0 || text[i - 1] !== "\\")) {
+				if (text[i + 1] === "$" && !inMath) {
+					inMath = true;
+					isDisplay = true;
+					mathStartIdx = i;
+					i += 2;
+					continue;
+				} else if (isDisplay && inMath && text[i + 1] === "$") {
+					inMath = false;
+					isDisplay = false;
+					mathStartIdx = -1;
+					i += 2;
+					continue;
+				} else if (!isDisplay) {
+					inMath = !inMath;
+					mathStartIdx = inMath ? i : -1;
+					i++;
+					continue;
+				}
+			}
+			i++;
+		}
+
+		// If we reached the end of the text and cursor was at the end, and we are in math mode
+		if (cursorPos >= text.length && inMath && mathStartIdx !== -1) {
+			return text.slice(mathStartIdx + (isDisplay ? 2 : 1)).trim();
 		}
 
 		return null;

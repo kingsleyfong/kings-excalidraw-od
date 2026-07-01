@@ -128,6 +128,9 @@ export interface CompanionSettings {
 	previewPosition: "above" | "below";
 	graphWidth: number;
 	graphHeight: number;
+	latexEditorShortcutEnabled: boolean;
+	latexEditorShortcutKey: string;
+	latexEditorShortcutModifier: "ctrl" | "alt" | "shift";
 }
 
 export const DEFAULT_SETTINGS: CompanionSettings = {
@@ -137,4 +140,7 @@ export const DEFAULT_SETTINGS: CompanionSettings = {
 	previewPosition: "below",
 	graphWidth: 500,
 	graphHeight: 350,
+	latexEditorShortcutEnabled: true,
+	latexEditorShortcutKey: "l",
+	latexEditorShortcutModifier: "ctrl",
 };

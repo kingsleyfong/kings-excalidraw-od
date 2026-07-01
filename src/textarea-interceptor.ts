@@ -5,9 +5,8 @@ import { WorkspaceLeaf } from "obsidian";
  * When one appears, calls onAttach(textarea, view). When removed, calls onDetach().
  */
 export class TextareaInterceptor {
-	private observers = new Map<WorkspaceLeaf, MutationObserver>();
+	private focusInListeners = new Map<WorkspaceLeaf, (e: FocusEvent) => void>();
 	private activeTextarea: HTMLTextAreaElement | null = null;
-	private pollIntervals = new Map<WorkspaceLeaf, ReturnType<typeof setInterval>>();
 
 	constructor(
 		private onAttach: (textarea: HTMLTextAreaElement, view: any) => void,
@@ -16,76 +15,56 @@ export class TextareaInterceptor {
 
 	/** Start watching a specific Excalidraw leaf */
 	watchLeaf(leaf: WorkspaceLeaf): void {
-		if (this.observers.has(leaf)) return;
+		if (this.focusInListeners.has(leaf)) return;
 
 		const view = leaf.view as any;
 		const container = this.getExcalidrawContainer(view);
 		if (!container) return;
 
-		const observer = new MutationObserver((mutations) => {
-			let checkAdded = false;
-			let checkRemoved = false;
-
-			for (const m of mutations) {
-				if (m.addedNodes.length > 0) {
-					checkAdded = true;
-				}
-				if (m.removedNodes.length > 0 && this.activeTextarea) {
-					for (let i = 0; i < m.removedNodes.length; i++) {
-						if (this.nodeContains(m.removedNodes[i], this.activeTextarea)) {
-							checkRemoved = true;
-							break;
-						}
-					}
+		const handleFocusIn = (e: FocusEvent) => {
+			const target = e.target;
+			if (target instanceof HTMLTextAreaElement) {
+				if (!target.closest(".modal-container") && !target.closest(".excalidraw-prompt") && !target.closest(".excalidraw-dialog")) {
+					this.handleAttach(target, view);
 				}
 			}
+		};
 
-			if (checkAdded && !this.activeTextarea) {
-				const textarea = container.querySelector("textarea");
-				if (textarea && !textarea.closest(".modal-container") && !textarea.closest(".excalidraw-prompt") && !textarea.closest(".excalidraw-dialog")) {
-					this.handleAttach(textarea as HTMLTextAreaElement, view);
-				}
+		container.addEventListener("focusin", handleFocusIn, true);
+		this.focusInListeners.set(leaf, handleFocusIn);
+
+		// Initial check in case the textarea is already focused
+		const activeEl = document.activeElement;
+		if (activeEl instanceof HTMLTextAreaElement && container.contains(activeEl)) {
+			if (!activeEl.closest(".modal-container") && !activeEl.closest(".excalidraw-prompt") && !activeEl.closest(".excalidraw-dialog")) {
+				this.handleAttach(activeEl, view);
 			}
-
-			if (checkRemoved && this.activeTextarea) {
-				if (!container.contains(this.activeTextarea)) {
-					this.handleDetach();
-				}
-			}
-		});
-
-		observer.observe(container, { childList: true, subtree: true });
-		this.observers.set(leaf, observer);
-
-		// Fallback: poll the semaphore for text editing state changes
-		// This catches cases where the MutationObserver misses the textarea
-		this.startPolling(leaf, view, container);
+		}
 	}
 
 	/** Stop watching a specific leaf */
 	unwatchLeaf(leaf: WorkspaceLeaf): void {
-		const observer = this.observers.get(leaf);
-		if (observer) {
-			observer.disconnect();
-			this.observers.delete(leaf);
-		}
-		const interval = this.pollIntervals.get(leaf);
-		if (interval) {
-			clearInterval(interval);
-			this.pollIntervals.delete(leaf);
+		const handleFocusIn = this.focusInListeners.get(leaf);
+		if (handleFocusIn) {
+			const view = leaf.view as any;
+			const container = this.getExcalidrawContainer(view);
+			if (container) {
+				container.removeEventListener("focusin", handleFocusIn, true);
+			}
+			this.focusInListeners.delete(leaf);
 		}
 	}
 
 	/** Clean up everything */
 	destroy(): void {
-		for (const [leaf, observer] of this.observers) {
-			observer.disconnect();
+		for (const [leaf, handleFocusIn] of this.focusInListeners) {
+			const view = leaf.view as any;
+			const container = this.getExcalidrawContainer(view);
+			if (container) {
+				container.removeEventListener("focusin", handleFocusIn, true);
+			}
 		}
-		this.observers.clear();
-		for (const [leaf, interval] of this.pollIntervals) {
-			clearInterval(interval);
-		}
-		this.pollIntervals.clear();
+		this.focusInListeners.clear();
 		if (this.activeTextarea) {
 			this.handleDetach();
 		}
@@ -116,25 +95,6 @@ export class TextareaInterceptor {
 		return null;
 	}
 
-	private checkForTextarea(node: Node, view: any): void {
-		if (this.activeTextarea) return; // Already tracking one
-
-		if (node instanceof HTMLTextAreaElement) {
-			if (!node.closest(".modal-container") && !node.closest(".excalidraw-prompt") && !node.closest(".excalidraw-dialog")) {
-				this.handleAttach(node, view);
-			}
-			return;
-		}
-
-		// The textarea might be nested inside an added container div
-		if (node instanceof HTMLElement) {
-			const textarea = node.querySelector("textarea");
-			if (textarea && !textarea.closest(".modal-container") && !textarea.closest(".excalidraw-prompt") && !textarea.closest(".excalidraw-dialog")) {
-				this.handleAttach(textarea as HTMLTextAreaElement, view);
-			}
-		}
-	}
-
 	private handleAttach(textarea: HTMLTextAreaElement, view: any): void {
 		// Verify this is an Excalidraw text editing textarea
 		// (not some unrelated textarea that appeared in the DOM)
@@ -142,45 +102,23 @@ export class TextareaInterceptor {
 
 		this.activeTextarea = textarea;
 		this.onAttach(textarea, view);
+
+		// Listen to blur directly on the textarea to clean up.
+		// Defer the detach call via setTimeout to allow all other blur handlers (e.g. main.ts)
+		// to finish processing their sync/async tasks first.
+		const handleBlur = () => {
+			setTimeout(() => {
+				if (this.activeTextarea === textarea) {
+					this.handleDetach();
+				}
+			}, 0);
+		};
+		textarea.addEventListener("blur", handleBlur, { once: true });
 	}
 
 	private handleDetach(): void {
 		this.activeTextarea = null;
 		this.onDetach();
-	}
-
-	private nodeContains(parent: Node, target: Node): boolean {
-		if (parent === target) return true;
-		if (parent instanceof HTMLElement) {
-			return parent.contains(target);
-		}
-		return false;
-	}
-
-	private startPolling(leaf: WorkspaceLeaf, view: any, container: HTMLElement): void {
-		if (this.pollIntervals.has(leaf)) return;
-
-		let wasEditing = false;
-
-		const interval = setInterval(() => {
-			const isEditing = view.semaphores?.isEditingText === true ||
-				view.excalidrawAPI?.getAppState?.()?.editingElement?.type === "text";
-
-			if (isEditing && !wasEditing && !this.activeTextarea) {
-				// Text editing just started — find the textarea
-				const textarea = container.querySelector("textarea");
-				if (textarea && !textarea.closest(".modal-container") && !textarea.closest(".excalidraw-prompt") && !textarea.closest(".excalidraw-dialog")) {
-					this.handleAttach(textarea as HTMLTextAreaElement, view);
-				}
-			} else if (!isEditing && wasEditing && this.activeTextarea) {
-				// Text editing just stopped
-				this.handleDetach();
-			}
-
-			wasEditing = isEditing;
-		}, 100);
-
-		this.pollIntervals.set(leaf, interval);
 	}
 }
 

@@ -14,8 +14,14 @@ export class SidebarStyleEnhancer {
 		const container = this.getExcalidrawContainer(view);
 		if (!container) return;
 
+		let frameRequested = false;
 		const observer = new MutationObserver(() => {
-			this.checkAndEnhance(container, view);
+			if (frameRequested) return;
+			frameRequested = true;
+			requestAnimationFrame(() => {
+				this.checkAndEnhance(container, view);
+				frameRequested = false;
+			});
 		});
 
 		observer.observe(container, { childList: true, subtree: true });
@@ -264,14 +270,20 @@ export class SidebarStyleEnhancer {
 		api.refresh();
 	}
 
-	async updateUnderlineIfPresent(view: any, textVal: string) {
+	async updateUnderlineIfPresent(view: any, textVal: string, elementId?: string) {
 		const api = this.plugin.getExcalidrawAPI(view);
 		if (!api) return;
 
 		await sleep(50);
 
 		const elements = api.getSceneElements();
-		let textEl = elements.find((el: any) => el.type === "text" && !el.isDeleted && el.text === textVal);
+		let textEl = null;
+		if (elementId) {
+			textEl = elements.find((el: any) => el.id === elementId && !el.isDeleted);
+		}
+		if (!textEl) {
+			textEl = elements.find((el: any) => el.type === "text" && !el.isDeleted && el.text === textVal);
+		}
 		if (!textEl) {
 			textEl = elements.find((el: any) => el.type === "text" && !el.isDeleted && el.customData?.emcUnderlineLineId);
 		}

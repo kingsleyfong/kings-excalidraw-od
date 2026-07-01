@@ -142,6 +142,11 @@ export default class ExcalidrawMathCompanion extends Plugin {
 			}
 		});
 
+		// Register LaTeX editing shortcut
+		this.registerDomEvent(window, "keydown", (e: KeyboardEvent) => {
+			this.handleLaTeXShortcut(e);
+		});
+
 		console.log("[ExcalidrawMathCompanion] Loaded");
 	}
 
@@ -199,12 +204,20 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		const originalText = textarea.value;
 		if (textarea instanceof HTMLTextAreaElement) {
 			textarea.dataset.emcOriginal = originalText;
+
+			// Store the active editing element ID if available
+			const api = this.getExcalidrawAPI(view);
+			if (api) {
+				const appState = api.getAppState();
+				if (appState?.editingElement) {
+					textarea.dataset.emcElementId = appState.editingElement.id;
+				}
+			}
 		}
 
 		// Check if this element has a previous KCL result — strip it for re-editing
 		this.stripPreviousResult(textarea, view);
 
-		// Listen for when editing ends (textarea blur) to process CalcLatex triggers
 		// Listen for when editing ends (textarea blur) to process CalcLatex triggers
 		this.activeBlurHandler = async () => {
 			if (this.activeTextarea && this.activeBlurHandler) {
@@ -213,8 +226,10 @@ export default class ExcalidrawMathCompanion extends Plugin {
 			this.activeBlurHandler = null;
 			const textVal = textarea.value;
 			await this.processOnSubmit(textVal, view);
-			await this.convertTextToLaTexElement(view, textVal);
-			await this.sidebarEnhancer.updateUnderlineIfPresent(view, textVal);
+
+			const elementId = (textarea instanceof HTMLTextAreaElement) ? textarea.dataset.emcElementId : undefined;
+			await this.convertTextToLaTexElement(view, textVal, elementId);
+			await this.sidebarEnhancer.updateUnderlineIfPresent(view, textVal, elementId);
 		};
 		textarea.addEventListener("blur", this.activeBlurHandler);
 	}
@@ -479,7 +494,7 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		});
 	}
 
-	private async convertTextToLaTexElement(view: any, textContent?: string): Promise<void> {
+	private async convertTextToLaTexElement(view: any, textContent?: string, elementId?: string): Promise<void> {
 		this.logDebug("convertTextToLaTexElement start");
 		const api = this.getExcalidrawAPI(view);
 		if (!api) {
@@ -499,9 +514,20 @@ export default class ExcalidrawMathCompanion extends Plugin {
 			await this.waitUntilNotSaving(view);
 
 			const elements = api.getSceneElements();
-			const editingId = this.findRecentlyEditedTextElement(elements, textContent);
+			
+			let editingId: string | null = null;
+			if (elementId) {
+				const found = elements.find((el: any) => el.id === elementId && !el.isDeleted);
+				if (found) {
+					editingId = found.id;
+				}
+			}
 			if (!editingId) {
-				this.logDebug(`convertTextToLaTexElement: No recently edited text element found (textContent: "${textContent || "undefined"}")`);
+				editingId = this.findRecentlyEditedTextElement(elements, textContent);
+			}
+
+			if (!editingId) {
+				this.logDebug(`convertTextToLaTexElement: No recently edited text element found (textContent: "${textContent || "undefined"}", elementId: "${elementId || "undefined"}")`);
 				return;
 			}
 
@@ -511,9 +537,9 @@ export default class ExcalidrawMathCompanion extends Plugin {
 				return;
 			}
 
-			const text = textElement.text || "";
+			const text = textContent || textElement.text || "";
 			const trimmed = text.trim();
-			this.logDebug(`convertTextToLaTexElement: Editing element ${editingId}, text: "${text}"`);
+			this.logDebug(`convertTextToLaTexElement: Editing element ${editingId}, textContent: "${textContent || ""}", el.text: "${textElement.text || ""}"`);
 
 			let latex = "";
 			if (trimmed.startsWith("$$") && trimmed.endsWith("$$")) {
@@ -605,6 +631,100 @@ export default class ExcalidrawMathCompanion extends Plugin {
 		if (!api) return;
 		const elements = api.getSceneElements();
 		this.variableStore.rebuildFromElements(elements);
+	}
+
+	private handleLaTeXShortcut(e: KeyboardEvent): void {
+		if (!this.settings.latexEditorShortcutEnabled) return;
+
+		// Avoid intercepting keypresses when the user is typing in standard text fields
+		const activeEl = document.activeElement;
+		if (
+			activeEl &&
+			(activeEl instanceof HTMLInputElement ||
+				activeEl instanceof HTMLTextAreaElement ||
+				activeEl.classList.contains("cm-content"))
+		) {
+			return;
+		}
+
+		// Check if modifier matches
+		const modifier = this.settings.latexEditorShortcutModifier;
+		let modifierMatches = false;
+		if (modifier === "ctrl" && e.ctrlKey && !e.altKey && !e.shiftKey) {
+			modifierMatches = true;
+		} else if (modifier === "alt" && e.altKey && !e.ctrlKey && !e.shiftKey) {
+			modifierMatches = true;
+		} else if (modifier === "shift" && e.shiftKey && !e.ctrlKey && !e.altKey) {
+			modifierMatches = true;
+		}
+
+		if (!modifierMatches) return;
+
+		// Check if key matches
+		if (e.key.toLowerCase() !== this.settings.latexEditorShortcutKey.toLowerCase()) return;
+
+		// Check if active leaf is Excalidraw view
+		const activeLeaf = this.app.workspace.activeLeaf || (this.app.workspace as any).getActiveLeaf();
+		if (!activeLeaf || activeLeaf.view.getViewType() !== "excalidraw") return;
+
+		const view = activeLeaf.view as any;
+		const api = this.getExcalidrawAPI(view);
+		if (!api) return;
+
+		// Check if exactly one element is selected
+		const selectedIds = Object.keys(api.getAppState().selectedElementIds || {});
+		if (selectedIds.length !== 1) return;
+
+		const elements = api.getSceneElements();
+		const el = elements.find((x: any) => x.id === selectedIds[0] && !x.isDeleted);
+		if (!el) return;
+
+		// Check if the selected element is a LaTeX formula
+		const isLaTeX = el.type === "image" && (
+			el.customData?.latex ||
+			(view.excalidrawData && typeof view.excalidrawData.getEquation === "function" && view.excalidrawData.getEquation(el.fileId))
+		);
+
+		if (!isLaTeX) return;
+
+		e.preventDefault();
+		e.stopPropagation();
+
+		// Calculate viewport coordinates of the element center
+		const canvas = view.contentEl.querySelector(".excalidraw__canvas");
+		if (!canvas) return;
+
+		const rect = canvas.getBoundingClientRect();
+		const appState = api.getAppState();
+		const zoom = appState.zoom.value;
+		const scrollX = appState.scrollX;
+		const scrollY = appState.scrollY;
+
+		const cx = el.x + el.width / 2;
+		const cy = el.y + el.height / 2;
+
+		const clientX = rect.left + cx * zoom + scrollX;
+		const clientY = rect.top + cy * zoom + scrollY;
+
+		// Simulate Ctrl + Click on canvas
+		const common = {
+			clientX,
+			clientY,
+			screenX: clientX,
+			screenY: clientY,
+			bubbles: true,
+			cancelable: true,
+			ctrlKey: true,
+			button: 0,
+			buttons: 1,
+			pointerType: "mouse" as const
+		};
+
+		canvas.dispatchEvent(new PointerEvent("pointerdown", common));
+		canvas.dispatchEvent(new MouseEvent("mousedown", common));
+		canvas.dispatchEvent(new PointerEvent("pointerup", common));
+		canvas.dispatchEvent(new MouseEvent("mouseup", common));
+		canvas.dispatchEvent(new MouseEvent("click", common));
 	}
 
 
@@ -755,6 +875,43 @@ class CompanionSettingTab extends PluginSettingTab {
 					const n = parseInt(v);
 					if (!isNaN(n) && n > 0) {
 						this.plugin.settings.graphHeight = n;
+						await this.plugin.saveSettings();
+					}
+				}));
+
+		containerEl.createEl("h3", { text: "LaTeX Editor Shortcut Settings" });
+
+		new Setting(containerEl)
+			.setName("Enable LaTeX Editor Shortcut")
+			.setDesc("Enable a keybind shortcut to edit the selected LaTeX formula on Excalidraw canvases")
+			.addToggle(t => t
+				.setValue(this.plugin.settings.latexEditorShortcutEnabled)
+				.onChange(async v => {
+					this.plugin.settings.latexEditorShortcutEnabled = v;
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
+			.setName("LaTeX Editor Shortcut Modifier")
+			.setDesc("The modifier key to trigger the LaTeX editor shortcut (Windows only)")
+			.addDropdown(d => d
+				.addOption("ctrl", "Ctrl")
+				.addOption("alt", "Alt")
+				.addOption("shift", "Shift")
+				.setValue(this.plugin.settings.latexEditorShortcutModifier)
+				.onChange(async v => {
+					this.plugin.settings.latexEditorShortcutModifier = v as "ctrl" | "alt" | "shift";
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
+			.setName("LaTeX Editor Shortcut Key")
+			.setDesc("The key to trigger the LaTeX editor shortcut (e.g. 'l' for Ctrl+L)")
+			.addText(t => t
+				.setValue(this.plugin.settings.latexEditorShortcutKey)
+				.onChange(async v => {
+					if (v.trim().length > 0) {
+						this.plugin.settings.latexEditorShortcutKey = v.trim().toLowerCase();
 						await this.plugin.saveSettings();
 					}
 				}));

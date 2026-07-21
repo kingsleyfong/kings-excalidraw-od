@@ -1,5 +1,10 @@
 # King's Excalidraw OD (Overdrive Edition)
 
+> [!NOTE]
+> **Merged into King's CalcLatex v2.2.0+**:
+> All features of King's Excalidraw OD (snippet auto-expansion, live MathJax preview tooltips, Ctrl+L edit shortcut, color bar, `\bbox` panel, and Excalidraw canvas plot injection) have been **natively consolidated** into [King's CalcLatex](https://github.com/kingsleyfong/King-s-CalcLatex).
+> You can now use a single plugin for all Markdown and Excalidraw math features!
+
 **King's Excalidraw OD** is a high-performance productivity plugin for Obsidian that turns the native Excalidraw canvas into a fluid, math-heavy note-taking and diagramming workspace. 
 
 It bridges the gap between Excalidraw text editing and Obsidian's primary math ecosystems: **LaTeX Suite** (for rapid snippets) and **CalcLatex** (for CAS math evaluations and plotting).
